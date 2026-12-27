@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from rag.retrieve import build_index, search
+from t_forticheck.rag import build_index, search
 
 
 def test_builds_searchable_provenance_index(tmp_path: Path) -> None:

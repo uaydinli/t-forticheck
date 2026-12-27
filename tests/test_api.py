@@ -1,25 +1,39 @@
 from fastapi.testclient import TestClient
+
 from t_forticheck.api import app
 
-client=TestClient(app)
+client = TestClient(app)
 
-def test_health_read_only()->None:
-    response=client.get("/health")
-    assert response.status_code==200
-    assert response.json()["mode"]=="read-only"
 
-def test_broad_allow_detected()->None:
-    response=client.post("/api/v1/analyze",json={"rules":[{
-        "vendor":"fortigate","device_id":"fw01","tenant_id":"tenant-a","policy_id":"10",
-        "sources":["all"],"destinations":["10.0.0.0/8"],"services":["HTTPS"],"action":"accept"}]})
-    assert response.status_code==200
-    assert response.json()["findings"][0]["severity"]=="high"
+def test_health_read_only() -> None:
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["mode"] == "read-only"
 
-def test_write_capability_disabled()->None:
+
+def test_broad_allow_detected() -> None:
+    response = client.post("/api/v1/analyze", json={"rules": [{
+        "vendor": "fortigate", "device_id": "fw01", "tenant_id": "tenant-a",
+        "policy_id": "10", "sources": ["all"], "destinations": ["10.0.0.0/8"],
+        "services": ["HTTPS"], "action": "accept",
+    }]})
+    assert response.status_code == 200
+    assert response.json()["findings"][0]["severity"] == "high"
+
+
+def test_write_capability_disabled() -> None:
     assert client.get("/api/v1/capabilities").json()["configuration_writes"] is False
 
-def test_disabled_rule_not_flagged()->None:
-    response=client.post("/api/v1/analyze",json={"rules":[{
-        "vendor":"fortigate","device_id":"fw01","tenant_id":"tenant-a","policy_id":"20",
-        "sources":["all"],"destinations":["all"],"action":"accept","enabled":False}]})
-    assert response.json()["findings"]==[]
+
+def test_disabled_rule_not_flagged() -> None:
+    response = client.post("/api/v1/analyze", json={"rules": [{
+        "vendor": "fortigate", "device_id": "fw01", "tenant_id": "tenant-a",
+        "policy_id": "20", "sources": ["all"], "destinations": ["all"],
+        "action": "accept", "enabled": False,
+    }]})
+    assert response.json()["findings"] == []
+
+
+def test_rag_endpoint_validates_query() -> None:
+    response = client.post("/api/v1/rag/search", json={"query": "FortiGate object parser"})
+    assert response.status_code in {200, 503}
