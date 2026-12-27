@@ -18,4 +18,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: mypy t_forticheck
+      - run: python rag/ingest.py
+      - run: python rag/retrieve.py build
+      - run: python rag/retrieve.py search "FortiGate VDOM policy"
       - run: pytest --cov=t_forticheck --cov-report=term-missing
