@@ -1,0 +1,33 @@
+schema_version: 1
+research_date: "2026-12-27"
+sources:
+  - id: fwo-repository
+    url: https://github.com/CactuseSecurity/firewall-orchestrator
+    type: source_repository
+    license: Apache-2.0
+    default_branch: main
+    commit: "61d8a786d4f0848fea88a452e55aa15505076de9"
+    topics: [policy-lifecycle, workflow, recertification, reporting, integrations, multi-vendor]
+  - id: fwo-license
+    url: https://github.com/CactuseSecurity/firewall-orchestrator/blob/main/LICENSE
+    type: license
+    license: Apache-2.0
+    topics: [licensing, attribution]
+  - id: forticheck-repository
+    url: https://github.com/cumakurt/forticheck
+    type: source_repository
+    license: GPL-3.0-or-later
+    default_branch: main
+    commit: "d50b6bbf0ddf2370d2b3f04f89bea6c64541f461"
+    topics: [fortigate, parser, normalization, exposure, attack-path, compliance, reporting]
+  - id: forticheck-license
+    url: https://github.com/cumakurt/forticheck/blob/main/LICENSE
+    type: license
+    license: GPL-3.0-or-later
+    topics: [licensing, copyleft]
+  - id: forticheck-canonical-model
+    url: https://github.com/cumakurt/forticheck/blob/main/forticheck/models/canonical.py
+    type: source_file_reference
+    license: GPL-3.0-or-later
+    topics: [canonical-model, provenance]
+    note: Reference for architecture study only; do not copy source without compliance review.
