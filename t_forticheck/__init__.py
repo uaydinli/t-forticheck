@@ -1,3 +1,2 @@
-"""T-FortiCheck NSPM foundation."""
-
-__version__ = "0.1.0"
+"""T-FortiCheck NSPM platform."""
+__version__="0.1.0"

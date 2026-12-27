@@ -1,1 +1,1 @@
-"""Firewall vendor providers."""
+"""Vendor-specific provider adapters."""

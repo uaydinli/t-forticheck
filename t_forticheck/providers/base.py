@@ -1,29 +1,15 @@
-"""Provider contract. All collectors are read-only in the foundation release."""
-from __future__ import annotations
-
-from abc import ABC, abstractmethod
+"""Read-only firewall provider contract."""
+from abc import ABC,abstractmethod
 from typing import Any
-from t_forticheck.models import Device, PolicyRule
-
-
-class ProviderError(RuntimeError):
-    """Safe, user-facing provider failure."""
-
+from t_forticheck.models import Device,PolicyRule
 
 class FirewallProvider(ABC):
-    vendor: str
-
+    vendor:str
     @abstractmethod
-    async def healthcheck(self, device: Device) -> bool:
-        """Verify connectivity without changing device state."""
-
+    async def healthcheck(self,device:Device)->bool: ...
     @abstractmethod
-    async def collect_config(self, device: Device) -> dict[str, Any]:
-        """Collect configuration using read-only permissions."""
-
+    async def collect_config(self,device:Device)->dict[str,Any]: ...
     @abstractmethod
-    def parse_policies(self, device: Device, config: dict[str, Any]) -> list[PolicyRule]:
-        """Translate vendor configuration into canonical rules."""
-
-    async def apply_change(self, *_: Any, **__: Any) -> None:
-        raise NotImplementedError("Write operations are disabled in foundation release.")
+    def parse_policies(self,device:Device,config:dict[str,Any])->list[PolicyRule]: ...
+    async def apply_change(self,*_:Any,**__:Any)->None:
+        raise NotImplementedError("Device writes are disabled in this release.")

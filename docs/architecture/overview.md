@@ -1,33 +1,24 @@
 # Architecture overview
 
-## Design decision
+Python-native, vendor-neutral NSPM. FWO is the functional reference for inventory, policy lifecycle, approvals, reporting and integrations. FortiCheck is the functional reference for offline analysis: parsing, normalization, topology, exposure, policy logic, attack paths, scoring and reporting. Initial implementation uses independently authored contracts and does not copy upstream source.
 
-Implement a Python-native, vendor-neutral core. Use FWO as a functional reference for product capabilities (inventory, policy lifecycle, approvals, reporting and API integration) and FortiCheck as a functional reference for firewall configuration analysis (parser, normalized model, exposure, attack paths, findings and reporting). This repository does not currently import source code from either upstream.
-
-## Logical components
-
-1. **Inventory and tenancy** — tenant, customer, site, device and credential references.
-2. **Provider adapters** — one adapter per vendor; read-only collection first.
-3. **Canonical model** — common policy, address, service, zone, interface and route models.
-4. **Analysis pipeline** — parser validation, object resolution, broad rules, shadowing, overlap, unused rules, NAT review, segmentation and attack-path analysis.
-5. **Workflow** — request, validation, peer review, approval, maintenance window, execution, verification and rollback.
-6. **Evidence and reports** — immutable audit events, source snapshots, findings and customer-facing reports.
-7. **RAG corpus** — source documents with URL, commit, retrieval date, license, hashes and chunk metadata.
+## Components
+1. Inventory and tenancy: tenants, customers, sites, devices and secret references.
+2. Provider adapters: one per vendor; read-only collection first.
+3. Canonical model: policy, address, service, zone, interface and route.
+4. Analysis: parser validation, object resolution, broad rules, shadowing, overlap, stale objects, NAT, segmentation and attack paths.
+5. Workflow: request, validation, peer review, approval, maintenance window, execution, verification and rollback.
+6. Evidence: immutable audit events, snapshots and findings with provenance.
+7. RAG: source URL, commit, retrieval date, license, hashes and chunk metadata.
 
 ## Safety invariants
+- Only read-only device access in foundation release.
+- No analyzer emits executable remediation commands.
+- Every business query must be tenant-scoped.
+- No write without authorization, approval, pre-change snapshot, diff, maintenance window, verification and rollback.
+- Never store secrets in logs, fixtures, RAG or model prompts.
+- Preserve vendor semantics: policy order, implicit deny, NAT stage, negation and object resolution.
+- Findings record tenant, device, source snapshot and analyzer version.
 
-- Read-only credentials and provider methods are the only supported device access in the foundation release.
-- No analyzer may emit executable remediation commands.
-- No write operation without tenant-scoped authorization, approval, pre-change snapshot, diff, maintenance window, post-change verification and rollback plan.
-- Raw credentials and secrets must never enter logs, RAG documents, fixtures or model prompts.
-- Vendor semantic differences must remain explicit; do not normalize away policy order, implicit deny, NAT stage, address negation, zones or service resolution.
-- All analysis results must carry device, tenant, source snapshot and analyzer version provenance.
-
-## Planned phases
-
-- P0: repository foundation, license map, canonical contract, tests and RAG metadata.
-- P1: FortiGate offline parser and analyzers.
-- P2: FWO-inspired workflow, inventory, audit and report lifecycle.
-- P3: Juniper SRX, Cisco, OPNsense and pfSense read-only adapters.
-- P4: RBAC, multi-tenant API and durable storage.
-- P5: approval-gated configuration changes; disabled until safety tests pass.
+## Phases
+P0 foundation; P1 FortiGate offline parser/analyzers; P2 workflow and reports; P3 Juniper/Cisco/OPNsense/pfSense read-only adapters; P4 RBAC and durable storage; P5 approval-gated writes after safety gates pass.
