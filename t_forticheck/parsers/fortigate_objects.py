@@ -1,8 +1,6 @@
-"""Read-only parser for FortiGate address and service objects.
+"""Read-only parser for FortiGate address, service and NAT objects.
 
-Supports firewall address/address6, addrgrp/addr6grp, service custom and service
-group blocks. It preserves vendor-native attributes and VDOM scope; it does not
-infer defaults or resolve dynamic/FQDN objects into IP networks.
+Values remain vendor-native. Dynamic/FQDN NAT semantics are not inferred.
 """
 from __future__ import annotations
 
@@ -20,6 +18,10 @@ _OBJECT_SECTIONS = {
     ("config", "firewall", "addr6grp"): "address6_group",
     ("config", "firewall", "service", "custom"): "service",
     ("config", "firewall", "service", "group"): "service_group",
+    ("config", "firewall", "vip"): "virtual_ip",
+    ("config", "firewall", "vipgrp"): "virtual_ip_group",
+    ("config", "firewall", "ippool"): "ip_pool",
+    ("config", "firewall", "central-snat-map"): "central_snat_rule",
 }
 
 
@@ -110,7 +112,7 @@ def _parse_section(
 
 
 def parse_firewall_objects(config_text: str, device: Device) -> list[FirewallObject]:
-    """Parse supported firewall objects from a full FortiOS text backup."""
+    """Parse supported firewall and NAT objects from a full FortiOS text backup."""
     if device.vendor != Vendor.FORTIGATE:
         raise FortiGateObjectParseError("FortiGate parser requires a FortiGate device.")
 

@@ -69,3 +69,23 @@ def test_shadowing_analyzer_exposed_by_api() -> None:
     assert response.status_code == 200
     findings = response.json()["findings"]
     assert any(item["analyzer"] == "policy_shadowing" for item in findings)
+
+
+def test_vip_exposure_analyzer_exposed_by_api() -> None:
+    response = client.post("/api/v1/analyze", json={
+        "objects": [{
+            "device_id": "fw01", "tenant_id": "tenant-a", "vdom": "root",
+            "object_type": "virtual_ip", "name": "VIP-WEB",
+            "attributes": {"extip": ["203.0.113.10"], "mappedip": ["10.10.10.10"]},
+        }],
+        "rules": [{
+            "vendor": "fortigate", "device_id": "fw01", "tenant_id": "tenant-a",
+            "policy_id": "10", "sources": ["all"], "destinations": ["VIP-WEB"],
+            "services": ["HTTPS"], "action": "accept",
+        }],
+    })
+    assert response.status_code == 200
+    assert any(
+        item["analyzer"] == "vip_exposure"
+        for item in response.json()["findings"]
+    )
