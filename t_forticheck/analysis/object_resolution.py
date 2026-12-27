@@ -36,15 +36,20 @@ class ObjectResolver:
         self, name: str, vdom: str = "root", object_type: str = "address"
     ) -> ObjectResolution:
         result = ObjectResolution()
-        group_type = self._GROUP_TYPES.get(object_type)
-        item = self._objects.get((vdom, object_type, name))
-        if item is None and group_type is not None:
-            item = self._objects.get((vdom, group_type, name))
+        item = self._lookup(vdom, object_type, name)
         if item is None:
             result.unresolved.append(name)
             return result
         self._walk(item, [], result)
         return result
+
+    def _lookup(self, vdom: str, object_type: str, name: str) -> FirewallObject | None:
+        item = self._objects.get((vdom, object_type, name))
+        if item is None:
+            group_type = self._GROUP_TYPES.get(object_type)
+            if group_type is not None:
+                item = self._objects.get((vdom, group_type, name))
+        return item
 
     def _walk(
         self,
@@ -60,7 +65,7 @@ class ObjectResolver:
             result.resolved.append(item)
             return
         for member in item.members:
-            child = self._objects.get((item.vdom, child_type, member))
+            child = self._lookup(item.vdom, child_type, member)
             if child is None:
                 result.unresolved.append(member)
             else:
