@@ -3,18 +3,20 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from t_forticheck.analysis.basic import broad_allow_rules
-from t_forticheck.models import PolicyRule
+from t_forticheck.analysis.shadowing import detect_shadowed_policies
+from t_forticheck.models import FirewallObject, PolicyRule
 from t_forticheck.rag import DEFAULT_DB, search as rag_search
 
 app = FastAPI(
     title="T-FortiCheck NSPM API",
-    version="0.2.0",
+    version="0.3.0",
     description="Read-only foundation; device write endpoints are not exposed.",
 )
 
 
 class AnalyzeRequest(BaseModel):
     rules: list[PolicyRule] = Field(default_factory=list)
+    objects: list[FirewallObject] = Field(default_factory=list)
 
 
 class RAGSearchRequest(BaseModel):
@@ -35,6 +37,7 @@ async def capabilities() -> dict[str, object]:
         "configuration_writes": False,
         "tenant_isolation": "model_contract_only",
         "workflow": "planned",
+        "analysis": ["broad_allow", "policy_shadowing"],
         "rag": {"engine": "sqlite-fts5", "index": "local", "available": DEFAULT_DB.exists()},
     }
 
@@ -42,8 +45,10 @@ async def capabilities() -> dict[str, object]:
 @app.post("/api/v1/analyze")
 async def analyze(request: AnalyzeRequest) -> dict[str, object]:
     findings = broad_allow_rules(request.rules)
+    findings.extend(detect_shadowed_policies(request.rules, request.objects))
     return {
         "rules_analyzed": len(request.rules),
+        "objects_supplied": len(request.objects),
         "findings": [item.model_dump(mode="json") for item in findings],
     }
 

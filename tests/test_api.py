@@ -37,3 +37,35 @@ def test_disabled_rule_not_flagged() -> None:
 def test_rag_endpoint_validates_query() -> None:
     response = client.post("/api/v1/rag/search", json={"query": "FortiGate object parser"})
     assert response.status_code in {200, 503}
+
+
+def test_shadowing_analyzer_exposed_by_api() -> None:
+    response = client.post("/api/v1/analyze", json={
+        "objects": [
+            {
+                "device_id": "fw01", "tenant_id": "tenant-a", "object_type": "address",
+                "name": "WIDE", "attributes": {"subnet": ["10.0.0.0", "255.0.0.0"]},
+            },
+            {
+                "device_id": "fw01", "tenant_id": "tenant-a", "object_type": "address",
+                "name": "HOST", "attributes": {"subnet": ["10.1.2.3", "255.255.255.255"]},
+            },
+        ],
+        "rules": [
+            {
+                "vendor": "fortigate", "device_id": "fw01", "tenant_id": "tenant-a",
+                "policy_id": "100", "position": 1, "source_zones": ["lan"],
+                "destination_zones": ["wan"], "sources": ["WIDE"], "destinations": ["all"],
+                "services": ["HTTPS"], "action": "accept",
+            },
+            {
+                "vendor": "fortigate", "device_id": "fw01", "tenant_id": "tenant-a",
+                "policy_id": "200", "position": 2, "source_zones": ["lan"],
+                "destination_zones": ["wan"], "sources": ["HOST"], "destinations": ["all"],
+                "services": ["HTTPS"], "action": "accept",
+            },
+        ],
+    })
+    assert response.status_code == 200
+    findings = response.json()["findings"]
+    assert any(item["analyzer"] == "policy_shadowing" for item in findings)
