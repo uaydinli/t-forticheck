@@ -57,7 +57,8 @@ def test_parses_policies_in_multiple_vdoms() -> None:
     set action accept
    next
   end
- next
+end
+config vdom
  edit CUSTOMER_A
   config firewall policy
    edit 2
@@ -66,13 +67,13 @@ def test_parses_policies_in_multiple_vdoms() -> None:
     set action accept
    next
   end
- next
 end
 '''
     rules = parse_firewall_policies(config, DEVICE)
     assert [(rule.policy_id, rule.vdom) for rule in rules] == [
         ("1", "root"), ("2", "CUSTOMER_A")
     ]
+    assert [rule.position for rule in rules] == [1, 1]
 
 
 def test_ignores_non_policy_sections() -> None:

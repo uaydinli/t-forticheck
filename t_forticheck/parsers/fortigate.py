@@ -24,7 +24,7 @@ def _is_multiline_quote(line: str) -> bool:
 
 
 def _parse_policy_section(
-    lines: list[str], start: int, device: Device, vdom: str, offset: int
+    lines: list[str], start: int, device: Device, vdom: str
 ) -> tuple[list[PolicyRule], int]:
     current_id: str | None = None
     current: dict[str, list[str]] = {}
@@ -57,7 +57,7 @@ def _parse_policy_section(
             enabled=status != "disable",
             logging=(values("logtraffic") or [""])[0].lower() not in {"", "disable"},
             nat=(values("nat") or ["disable"])[0].lower() == "enable",
-            position=offset + len(parsed) + 1,
+            position=len(parsed) + 1,
             raw_ref=f"config vdom/{vdom}/firewall policy/edit {current_id}",
         ))
         current_id = None
@@ -127,9 +127,7 @@ def parse_firewall_policies(config_text: str, device: Device) -> list[PolicyRule
             continue
 
         if tokens[:3] == ["config", "firewall", "policy"]:
-            policies, end_index = _parse_policy_section(
-                lines, index, device, current_vdom, len(parsed)
-            )
+            policies, end_index = _parse_policy_section(lines, index, device, current_vdom)
             parsed.extend(policies)
             index = end_index + 1
             continue
