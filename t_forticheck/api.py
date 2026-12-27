@@ -1,5 +1,10 @@
-"""Read-only REST API."""
-from fastapi import FastAPI, HTTPException
+"""Read-only REST API with fail-closed API-key protection."""
+from __future__ import annotations
+
+import os
+import secrets
+
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from t_forticheck.analysis.basic import broad_allow_rules
@@ -10,8 +15,8 @@ from t_forticheck.rag import DEFAULT_DB, search as rag_search
 
 app = FastAPI(
     title="T-FortiCheck NSPM API",
-    version="0.5.0",
-    description="Read-only foundation; device write endpoints are not exposed.",
+    version="0.6.0",
+    description="Read-only API; protected endpoints require T_FORTICHECK_API_KEY.",
 )
 
 
@@ -25,12 +30,21 @@ class RAGSearchRequest(BaseModel):
     limit: int = Field(default=5, ge=1, le=20)
 
 
+def require_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> None:
+    """Fail closed if the server has no key or the request key is invalid."""
+    expected = os.environ.get("T_FORTICHECK_API_KEY")
+    if not expected:
+        raise HTTPException(status_code=503, detail="API authentication is not configured")
+    if not x_api_key or not secrets.compare_digest(x_api_key, expected):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+
+
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok", "mode": "read-only"}
 
 
-@app.get("/api/v1/capabilities")
+@app.get("/api/v1/capabilities", dependencies=[Depends(require_api_key)])
 async def capabilities() -> dict[str, object]:
     return {
         "vendors": ["fortigate", "juniper_srx", "cisco", "opnsense", "pfsense"],
@@ -47,7 +61,7 @@ async def capabilities() -> dict[str, object]:
     }
 
 
-@app.post("/api/v1/analyze")
+@app.post("/api/v1/analyze", dependencies=[Depends(require_api_key)])
 async def analyze(request: AnalyzeRequest) -> dict[str, object]:
     findings = broad_allow_rules(request.rules)
     findings.extend(detect_shadowed_policies(request.rules, request.objects))
@@ -60,7 +74,7 @@ async def analyze(request: AnalyzeRequest) -> dict[str, object]:
     }
 
 
-@app.post("/api/v1/rag/search")
+@app.post("/api/v1/rag/search", dependencies=[Depends(require_api_key)])
 async def search_knowledge(request: RAGSearchRequest) -> dict[str, object]:
     try:
         results = rag_search(request.query, DEFAULT_DB, request.limit)

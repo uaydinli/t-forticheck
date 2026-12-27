@@ -56,7 +56,7 @@ def search(
     if not terms:
         return []
     match_query = " OR ".join(f'"{term}"' for term in terms)
-    connection = sqlite3.connect(database)
+    connection = sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)
     connection.row_factory = sqlite3.Row
     try:
         rows = connection.execute(

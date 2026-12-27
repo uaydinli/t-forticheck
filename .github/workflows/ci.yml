@@ -22,3 +22,4 @@ jobs:
       - run: python rag/retrieve.py build
       - run: python rag/retrieve.py search "FortiGate VDOM policy"
       - run: pytest --cov=t_forticheck --cov-report=term-missing
+      - run: docker build -t t-forticheck:ci .

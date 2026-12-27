@@ -81,6 +81,14 @@ def test_duplicate_central_snat_selector_is_reported_conservatively() -> None:
     }
     objects = [
         FirewallObject(
+            device_id="fg01", tenant_id="tenant-a", object_type="ip_pool", name="POOL-A",
+            attributes={"startip": ["198.51.100.10"], "endip": ["198.51.100.10"]},
+        ),
+        FirewallObject(
+            device_id="fg01", tenant_id="tenant-a", object_type="ip_pool", name="POOL-B",
+            attributes={"startip": ["198.51.100.20"], "endip": ["198.51.100.20"]},
+        ),
+        FirewallObject(
             device_id="fg01", tenant_id="tenant-a", object_type="central_snat_rule",
             name="1", attributes={**selector, "nat-ippool": ["POOL-A"]},
         ),
