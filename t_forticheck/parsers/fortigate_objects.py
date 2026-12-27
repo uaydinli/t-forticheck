@@ -27,28 +27,15 @@ class FortiGateObjectParseError(ValueError):
     """Malformed FortiGate object configuration."""
 
 
-def _command_stream(lines: Iterable[str]) -> Iterable[tuple[int, list[str]]]:
-    multiline = False
-    for number, raw in enumerate(lines, start=1):
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        quote_count = len(re.findall(r'(?<!\\)"', line))
-        if multiline:
-            if quote_count % 2:
-                multiline = False
-            continue
-        if quote_count % 2:
-            multiline = True
-            continue
-        try:
-            tokens = shlex.split(line, comments=False, posix=True)
-        except ValueError as exc:
-            raise FortiGateObjectParseError(
-                f"Invalid quoting at line {number}"
-            ) from exc
-        if tokens:
-            yield number, tokens
+def _is_multiline_quote(line: str) -> bool:
+    return len(re.findall(r'(?<!\\)"', line)) % 2 == 1
+
+
+def _tokens(line: str, number: int) -> list[str]:
+    try:
+        return shlex.split(line, comments=False, posix=True)
+    except ValueError as exc:
+        raise FortiGateObjectParseError(f"Invalid quoting at line {number}") from exc
 
 
 def _parse_section(
@@ -59,6 +46,7 @@ def _parse_section(
     attributes: dict[str, list[str]] = {}
     members: list[str] = []
     result: list[FirewallObject] = []
+    multiline = False
 
     def finish() -> None:
         nonlocal current_name, attributes, members
@@ -78,25 +66,18 @@ def _parse_section(
         attributes = {}
         members = []
 
-    multiline = False
     for index in range(start, len(lines)):
         line = lines[index].strip()
         if not line or line.startswith("#"):
             continue
-        quote_count = len(re.findall(r'(?<!\\)"', line))
         if multiline:
-            if quote_count % 2:
+            if _is_multiline_quote(line):
                 multiline = False
             continue
-        if quote_count % 2:
+        if _is_multiline_quote(line):
             multiline = True
             continue
-        try:
-            tokens = shlex.split(line, comments=False, posix=True)
-        except ValueError as exc:
-            raise FortiGateObjectParseError(
-                f"Invalid quoting in object section near line {index + 1}"
-            ) from exc
+        tokens = _tokens(line, index + 1)
         if not tokens:
             continue
         if tokens[0] == "config":
@@ -138,38 +119,32 @@ def parse_firewall_objects(config_text: str, device: Device) -> list[FirewallObj
     scope: list[str] = []
     current_vdom = "root"
     multiline = False
+    index = 0
 
-    for index, raw in enumerate(lines):
-        line = raw.strip()
+    while index < len(lines):
+        line = lines[index].strip()
+        number = index + 1
+        index += 1
         if not line or line.startswith("#"):
             continue
-        quote_count = len(re.findall(r'(?<!\\)"', line))
         if multiline:
-            if quote_count % 2:
+            if _is_multiline_quote(line):
                 multiline = False
             continue
-        if quote_count % 2:
+        if _is_multiline_quote(line):
             multiline = True
             continue
-        try:
-            tokens = shlex.split(line, comments=False, posix=True)
-        except ValueError as exc:
-            raise FortiGateObjectParseError(
-                f"Invalid quoting at line {index + 1}"
-            ) from exc
+        tokens = _tokens(line, number)
         if not tokens:
             continue
 
-        key = tuple(tokens)
-        if key in _OBJECT_SECTIONS:
+        object_type = _OBJECT_SECTIONS.get(tuple(tokens))
+        if object_type is not None:
             objects, end_index = _parse_section(
-                lines, index + 1, _OBJECT_SECTIONS[key], device, current_vdom
+                lines, index, object_type, device, current_vdom
             )
             result.extend(objects)
-            index = end_index
-            # The outer scan is index-based below; use a sentinel in consumed lines.
-            for consumed in range(index - (end_index - index), end_index + 1):
-                pass
+            index = end_index + 1
             continue
 
         if tokens[0] == "config":
@@ -184,7 +159,7 @@ def parse_firewall_objects(config_text: str, device: Device) -> list[FirewallObj
                 if scope == ["config vdom"]:
                     current_vdom = "root"
         elif tokens[0] == "end":
-            if scope:
+            if scope and scope[-1].startswith("config "):
                 scope.pop()
             if not scope:
                 current_vdom = "root"
