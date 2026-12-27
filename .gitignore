@@ -12,3 +12,4 @@ secrets/
 customer-data/
 rag/index/
 rag/cache/
+rag/build/
