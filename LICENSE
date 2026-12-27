@@ -1,0 +1,7 @@
+T-FortiCheck is an independent work. Copyright and redistribution terms for this repository are reserved by the repository owner pending an explicit release licensing decision.
+
+Third-party upstream projects are not included:
+- Firewall Orchestrator: Apache-2.0
+- FortiCheck: GPL-3.0-or-later
+
+See docs/legal/licensing.md. This notice does not relicense third-party software.

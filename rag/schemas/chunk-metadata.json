@@ -2,22 +2,20 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "T-FortiCheck RAG chunk metadata",
   "type": "object",
-  "required": ["chunk_id", "source_id", "source_url", "content_hash", "license", "source_type", "retrieved_at"],
+  "required": ["chunk_id", "source_id", "source_url", "source_path", "content_hash", "license", "source_type", "retrieved_at", "text"],
   "properties": {
     "chunk_id": {"type": "string"},
     "source_id": {"type": "string"},
     "source_url": {"type": "string", "format": "uri"},
-    "source_commit": {"type": ["string", "null"]},
-    "source_path": {"type": ["string", "null"]},
+    "source_path": {"type": "string"},
     "content_hash": {"type": "string"},
     "license": {"type": "string"},
-    "source_type": {"enum": ["source_repository", "source_file_reference", "documentation", "api_spec", "issue", "release", "authored_summary"]},
+    "source_type": {"type": "string"},
     "retrieved_at": {"type": "string", "format": "date-time"},
-    "vendor": {"type": ["string", "null"]},
-    "feature": {"type": ["string", "null"]},
-    "product_version": {"type": ["string", "null"]},
     "language": {"enum": ["tr", "en", "mixed"]},
     "derived": {"type": "boolean"},
-    "confidence": {"type": "number", "minimum": 0, "maximum": 1}
-  }
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "text": {"type": "string"}
+  },
+  "additionalProperties": false
 }
