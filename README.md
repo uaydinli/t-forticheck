@@ -1,30 +1,27 @@
 # T-FortiCheck
 
-Python-based Network Security Policy Management (NSPM) platform foundation.
+Python-based, vendor-neutral Network Security Policy Management (NSPM).
 
-## Upstream research
+## Current implementation
 
-This repository is an independent implementation informed by public upstream product behavior and documentation. It does not copy upstream source files.
+- FastAPI read-only API: health, capabilities and offline policy analysis.
+- Pydantic canonical device, policy and finding models.
+- Provider abstraction and registry.
+- FortiGate offline CLI backup parser for `config firewall policy`.
+- Initial deterministic broad-allow policy analyzer.
+- RAG documentation ingestion to provenance-aware JSONL chunks.
+- GitHub Actions CI for Python 3.11/3.12, Ruff, mypy and pytest.
 
-| Upstream | License | Intended use |
+No production firewall connection or configuration write is implemented.
+
+## Upstream research and licensing
+
+| Upstream | License | Reference role |
 |---|---|---|
-| [Firewall Orchestrator](https://github.com/CactuseSecurity/firewall-orchestrator) | Apache-2.0 | Workflow, rule lifecycle, centralized policy inventory, reporting and integrations |
-| [FortiCheck](https://github.com/cumakurt/forticheck) | GPL-3.0-or-later | FortiGate security analysis concepts: parsing, canonicalization, exposure, shadowing, attack paths and reporting |
+| [Firewall Orchestrator](https://github.com/CactuseSecurity/firewall-orchestrator) | Apache-2.0 | Policy lifecycle, change workflow, inventory, recertification and reporting |
+| [FortiCheck](https://github.com/cumakurt/forticheck) | GPL-3.0-or-later | FortiGate analysis concepts: parsing, canonicalization, exposure, shadowing and attack paths |
 
-**Licensing boundary:** FWO is Apache-2.0. FortiCheck is GPL-3.0-or-later. This repository currently contains independently authored code and factual architecture notes only. No FortiCheck source has been copied. Any future code reuse or derivative integration requires an explicit GPL compliance decision and preservation of notices. Do not combine GPL-derived code into a differently licensed distribution without legal review.
-
-## Project goals
-
-- Vendor-neutral policy model and adapter contract.
-- Read-only-by-default device integration.
-- Tenant isolation and RBAC foundation.
-- Policy analysis pipeline and findings schema.
-- Change workflow with explicit approval gates.
-- RAG corpus with source provenance for Qwen, Claude and DeepSeek.
-
-## Development status
-
-Foundation stage. No production device changes are performed. Write operations remain out of scope until provider-specific validation, approval workflow, rollback and audit controls exist.
+This repository uses independently authored code. No FortiCheck source has been copied. Any future reuse requires a documented license decision; GPL-derived code must not be mixed into a differently licensed distribution without legal review.
 
 ## Quick start
 
@@ -38,10 +35,40 @@ uvicorn t_forticheck.api:app --reload
 pytest
 ```
 
+## Offline FortiGate parser
+
+```python
+from t_forticheck.models import Device, Vendor
+from t_forticheck.parsers.fortigate import parse_firewall_policies
+
+device = Device(
+    id="fg-edge-01",
+    tenant_id="tenant-a",
+    name="edge-fw",
+    vendor=Vendor.FORTIGATE,
+    management_address="192.0.2.10",
+)
+with open("fortigate.conf", encoding="utf-8") as stream:
+    rules = parse_firewall_policies(stream.read(), device)
+print([rule.model_dump() for rule in rules])
+```
+
+The parser only reads the supplied text export. It does not connect to or modify a firewall. Named address/service object resolution and policy semantic validation are not yet implemented.
+
+## RAG corpus
+
+One shared corpus is intended for Qwen, Claude and DeepSeek. Model-specific system profiles are in `rag/prompts/`.
+
+```bash
+python rag/ingest.py
+```
+
+This creates `rag/build/corpus.jsonl` from local Markdown/YAML documentation. It is not yet a vector database or live retrieval API.
+
 ## Documentation
 
 - [Architecture](docs/architecture/overview.md)
-- [Upstream comparison](docs/research/upstream-comparison.md)
-- [Licensing and attribution](docs/legal/licensing.md)
-- [RAG build and ingestion](rag/README.md)
+- [FWO vs FortiCheck comparison](docs/research/upstream-comparison.md)
+- [Licensing](docs/legal/licensing.md)
+- [RAG ingestion](rag/README.md)
 - [Agent instructions](AGENTS.md)
