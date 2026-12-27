@@ -1,4 +1,4 @@
-# FortiGate NAT inventory and VIP exposure
+# FortiGate NAT inventory and analysis
 
 ## Scope
 
@@ -16,26 +16,26 @@ model.
 ## Analysis
 
 VIP exposure analysis links a VIP (or a nested VIP group) to enabled `accept`
-policies in the same device, tenant, and VDOM. It reports:
+policies in the same device, tenant, and VDOM. It reports unreferenced static
+VIPs and enabled policies with unrestricted source address or interface scope.
 
-- `vip_inventory`: static VIP has no matching enabled accept policy.
-- `vip_exposure`: matching enabled accept policy has an unrestricted source
-  address or source interface.
-
-Static IP literals and ordered IP ranges are retained as evidence. FQDN,
-dynamic objects, unresolved names, and unsupported values are not resolved.
+IP Pool analysis validates explicit start/end IP pairs and reports overlapping
+ranges within the same device, tenant, and VDOM. Central SNAT analysis reports
+references to missing IP Pools and identical explicitly configured selector
+tuples. It does not assume omitted selector fields have a particular default.
 
 ## Explicit limitations
 
 This is a review aid, not proof of Internet reachability. The analyzer does not
 model routing, upstream filtering, VIP port-forward corner cases, schedules,
 identity matching, security profiles, Central NAT precedence, policy route,
-implicit behavior, or all FortiOS defaults. It does not currently calculate
-Central SNAT overlap or IP pool exhaustion. Central SNAT maps and IP pools are
-inventoried only. No configuration write operation is implemented.
+implicit behavior, or all FortiOS defaults. Duplicate Central SNAT selectors
+are review candidates, not proof of shadowing. IP Pool overlap may be intentional.
+Pool capacity/exhaustion, dynamic objects, FQDN, and semantic address-group
+expansion for Central SNAT selectors are not calculated.
 
 ## Safety
 
 Findings must be reviewed against the full device configuration and operational
-traffic before changes. Never automatically delete or modify a VIP or NAT rule
-based on these findings alone.
+traffic before changes. Never automatically delete or modify a VIP, IP Pool,
+or NAT rule based on these findings alone. Configuration writes remain disabled.

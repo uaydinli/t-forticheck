@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from t_forticheck.analysis.nat import analyze_vip_exposure
-from t_forticheck.models import Device, PolicyRule, Vendor
+from t_forticheck.analysis.nat import analyze_nat_inventory, analyze_vip_exposure
+from t_forticheck.models import Device, FirewallObject, PolicyRule, Vendor
 from t_forticheck.parsers.fortigate_objects import parse_firewall_objects
 
 DEVICE = Device(
@@ -13,8 +13,8 @@ FIXTURE = Path(__file__).parent / "fixtures" / "fortigate_nat.conf"
 
 def test_parses_vip_vip_group_ip_pool_and_central_snat() -> None:
     objects = parse_firewall_objects(FIXTURE.read_text(encoding="utf-8"), DEVICE)
-    by_type = {item.object_type: [obj for obj in objects if obj.object_type == item.object_type]
-               for item in objects}
+    by_type = {kind: [obj for obj in objects if obj.object_type == kind]
+               for kind in {item.object_type for item in objects}}
     assert by_type["virtual_ip"][0].attributes["mappedip"] == ["10.10.10.10"]
     assert by_type["virtual_ip"][0].attributes["extport"] == ["443"]
     assert by_type["virtual_ip_group"][0].members == ["VIP-WEB"]
@@ -50,3 +50,56 @@ def test_disabled_or_cross_vdom_policy_does_not_expose_vip() -> None:
     )
     findings = analyze_vip_exposure([disabled], objects)
     assert findings[0].analyzer == "vip_inventory"
+
+
+def test_detects_overlapping_ip_pools_and_missing_central_snat_pool() -> None:
+    objects = [
+        FirewallObject(
+            device_id="fg01", tenant_id="tenant-a", object_type="ip_pool", name="POOL-A",
+            attributes={"startip": ["198.51.100.10"], "endip": ["198.51.100.20"]},
+        ),
+        FirewallObject(
+            device_id="fg01", tenant_id="tenant-a", object_type="ip_pool", name="POOL-B",
+            attributes={"startip": ["198.51.100.20"], "endip": ["198.51.100.30"]},
+        ),
+        FirewallObject(
+            device_id="fg01", tenant_id="tenant-a", object_type="central_snat_rule", name="10",
+            attributes={"nat-ippool": ["POOL-MISSING"]},
+        ),
+    ]
+    findings = analyze_nat_inventory(objects)
+    assert {item.analyzer for item in findings} == {"nat_inventory", "central_snat_inventory"}
+    assert any(item.title == "IP Pool address ranges overlap" for item in findings)
+    assert any(item.title == "Central SNAT rule references a missing IP Pool" for item in findings)
+
+
+def test_duplicate_central_snat_selector_is_reported_conservatively() -> None:
+    selector = {
+        "srcintf": ["lan"], "dstintf": ["wan1"], "orig-addr": ["all"],
+        "dst-addr": ["all"], "protocol": ["6"], "src-port": ["0-65535"],
+        "dst-port": ["443"],
+    }
+    objects = [
+        FirewallObject(
+            device_id="fg01", tenant_id="tenant-a", object_type="central_snat_rule",
+            name="1", attributes={**selector, "nat-ippool": ["POOL-A"]},
+        ),
+        FirewallObject(
+            device_id="fg01", tenant_id="tenant-a", object_type="central_snat_rule",
+            name="2", attributes={**selector, "nat-ippool": ["POOL-B"]},
+        ),
+    ]
+    findings = analyze_nat_inventory(objects)
+    assert len(findings) == 1
+    assert findings[0].analyzer == "central_snat_inventory"
+    assert findings[0].rule_id == "2"
+
+
+def test_invalid_ip_pool_range_is_reported() -> None:
+    pool = FirewallObject(
+        device_id="fg01", tenant_id="tenant-a", object_type="ip_pool", name="BAD",
+        attributes={"startip": ["198.51.100.20"], "endip": ["198.51.100.10"]},
+    )
+    findings = analyze_nat_inventory([pool])
+    assert len(findings) == 1
+    assert findings[0].severity == "medium"
