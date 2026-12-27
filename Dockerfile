@@ -2,18 +2,21 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app
 
 WORKDIR /app
 
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md AGENTS.md ./
 COPY t_forticheck ./t_forticheck
 COPY rag ./rag
+COPY docs ./docs
 
 RUN pip install --no-cache-dir . \
     && python rag/ingest.py \
     && python rag/retrieve.py build \
-    && useradd --system --uid 10001 --create-home appuser
+    && useradd --system --uid 10001 --create-home appuser \
+    && chmod -R a-w /app/rag/build
 
 USER 10001:10001
 
