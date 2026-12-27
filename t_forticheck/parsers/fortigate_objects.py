@@ -117,6 +117,7 @@ def parse_firewall_objects(config_text: str, device: Device) -> list[FirewallObj
     lines = config_text.splitlines()
     result: list[FirewallObject] = []
     scope: list[str] = []
+    vdom_scope_depth: int | None = None
     current_vdom = "root"
     multiline = False
     index = 0
@@ -149,19 +150,20 @@ def parse_firewall_objects(config_text: str, device: Device) -> list[FirewallObj
 
         if tokens[0] == "config":
             scope.append(" ".join(tokens))
-        elif tokens[0] == "edit" and scope == ["config vdom"]:
+            if tokens == ["config", "vdom"]:
+                vdom_scope_depth = len(scope)
+                current_vdom = "root"
+        elif tokens[0] == "edit" and vdom_scope_depth == len(scope):
             if len(tokens) == 2:
                 current_vdom = tokens[1]
-            scope.append("edit")
         elif tokens[0] == "next":
-            if scope and scope[-1] == "edit":
-                scope.pop()
-                if scope == ["config vdom"]:
-                    current_vdom = "root"
+            if vdom_scope_depth == len(scope):
+                current_vdom = "root"
         elif tokens[0] == "end":
             if scope and scope[-1].startswith("config "):
                 scope.pop()
-            if not scope:
+            if vdom_scope_depth is not None and len(scope) < vdom_scope_depth:
+                vdom_scope_depth = None
                 current_vdom = "root"
 
     return result
