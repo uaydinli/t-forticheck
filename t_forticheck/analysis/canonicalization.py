@@ -111,8 +111,11 @@ def _parse_port_range(value: str) -> tuple[int, int] | None:
 
 def _service_object_entries(item: FirewallObject) -> CanonicalService:
     entries: set[tuple[str, int, int]] = set()
-    for attribute, protocol in (("tcp-portrange", "tcp"), ("udp-portrange", "udp"),
-                                ("sctp-portrange", "sctp")):
+    for attribute, protocol in (
+        ("tcp-portrange", "tcp"),
+        ("udp-portrange", "udp"),
+        ("sctp-portrange", "sctp"),
+    ):
         for value in item.attributes.get(attribute, []):
             parsed = _parse_port_range(value)
             if parsed is None:
@@ -176,9 +179,18 @@ def canonicalize_service_reference(
     return CanonicalService(frozenset(entries), supported=bool(entries))
 
 
-def _covered_networks(
-    covering: Iterable[str], covered: Iterable[str]
+def _network_is_subnet(
+    child: ipaddress.IPv4Network | ipaddress.IPv6Network,
+    parent: ipaddress.IPv4Network | ipaddress.IPv6Network,
 ) -> bool:
+    if isinstance(child, ipaddress.IPv4Network) and isinstance(parent, ipaddress.IPv4Network):
+        return child.subnet_of(parent)
+    if isinstance(child, ipaddress.IPv6Network) and isinstance(parent, ipaddress.IPv6Network):
+        return child.subnet_of(parent)
+    return False
+
+
+def _covered_networks(covering: Iterable[str], covered: Iterable[str]) -> bool:
     try:
         parents = [ipaddress.ip_network(value) for value in covering]
         children = [ipaddress.ip_network(value) for value in covered]
@@ -187,7 +199,7 @@ def _covered_networks(
     if not children:
         return False
     return all(
-        any(child.version == parent.version and child.subnet_of(parent) for parent in parents)
+        any(_network_is_subnet(child, parent) for parent in parents)
         for child in children
     )
 
