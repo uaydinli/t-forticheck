@@ -16,42 +16,52 @@ class ObjectResolution:
 class ObjectResolver:
     """Resolve static address/service groups without guessing dynamic semantics."""
 
+    _GROUP_TYPES = {
+        "address": "address_group",
+        "address6": "address6_group",
+        "service": "service_group",
+    }
+    _MEMBER_TYPES = {
+        "address_group": "address",
+        "address6_group": "address6",
+        "service_group": "service",
+    }
+
     def __init__(self, objects: list[FirewallObject]) -> None:
         self._objects = {
             (item.vdom, item.object_type, item.name): item for item in objects
-        }
-        self._groups = {
-            "address_group": "address",
-            "address6_group": "address6",
-            "service_group": "service",
         }
 
     def resolve(
         self, name: str, vdom: str = "root", object_type: str = "address"
     ) -> ObjectResolution:
         result = ObjectResolution()
-        self._walk(name, vdom, object_type, [], result)
+        group_type = self._GROUP_TYPES.get(object_type)
+        item = self._objects.get((vdom, object_type, name))
+        if item is None and group_type is not None:
+            item = self._objects.get((vdom, group_type, name))
+        if item is None:
+            result.unresolved.append(name)
+            return result
+        self._walk(item, [], result)
         return result
 
     def _walk(
         self,
-        name: str,
-        vdom: str,
-        object_type: str,
+        item: FirewallObject,
         path: list[str],
         result: ObjectResolution,
     ) -> None:
-        key = (vdom, object_type, name)
-        item = self._objects.get(key)
-        if item is None:
-            result.unresolved.append(name)
+        if item.name in path:
+            result.cycles.append(path[path.index(item.name):] + [item.name])
             return
-        if name in path:
-            result.cycles.append(path[path.index(name):] + [name])
-            return
-        if item.object_type not in self._groups:
+        child_type = self._MEMBER_TYPES.get(item.object_type)
+        if child_type is None:
             result.resolved.append(item)
             return
-        child_type = self._groups[item.object_type]
         for member in item.members:
-            self._walk(member, vdom, child_type, path + [name], result)
+            child = self._objects.get((item.vdom, child_type, member))
+            if child is None:
+                result.unresolved.append(member)
+            else:
+                self._walk(child, path + [item.name], result)
